@@ -19,19 +19,19 @@ Before starting, verify what's available:
 
 1. **App inventory** (required) — use complete details supplied by the user, or inspect local project files such as `Procfile`, `app.json`, `package.json`, `requirements.txt`, `Gemfile`, or `go.mod`
 2. **Render MCP** (recommended) — check if `list_services` tool is available. Required for MCP Direct Creation (Step 3B) and automated verification (Step 6). Not required for the Blueprint path — the Render CLI and Dashboard handle generation, validation, and deployment.
-3. **Heroku MCP** (optional) — check if `list_apps` tool is available
+3. **Heroku MCP or Heroku CLI** (optional) — check if the `list_apps` tool is available; if not, check whether `heroku auth:whoami` succeeds
 
-Do not require local files or MCP when the user has already supplied enough information for the requested plan, Blueprint, or migration instructions. If Render MCP is missing and the user actually needs live Render access, use the Render access workflow in [references/render-access.md](references/render-access.md); the [MCP setup guide](references/mcp-setup.md) adds Heroku-specific setup. If Heroku MCP is missing, use supplied values or ask only for missing config-var names and add-on details.
+Do not require local files or MCP when the user has already supplied enough information for the requested plan, Blueprint, or migration instructions. If Render MCP is missing and the user actually needs live Render access, use the Render access workflow in [references/render-access.md](../../shared/references/render-access.md); the [MCP setup guide](references/mcp-setup.md) covers how the migration uses Render and Heroku MCP. If Heroku MCP is missing, use supplied values or ask only for missing config-var names and add-on details.
 
 ## Migration Workflow
 
 For an end-to-end migration, execute the applicable steps in order. Present findings to the user and get confirmation before creating any resources.
 
-Before mapping Heroku process types to Render service types, read [references/service-types.md](references/service-types.md).
+Before mapping Heroku process types to Render service types, read [references/service-types.md](../../shared/references/service-types.md).
 
 ### Choose the narrow workflow
 
-- **Complete inventory + Blueprint request:** read `references/service-mapping.md`, `references/blueprint-example.md`, and `references/blueprints.md`; generate the complete Blueprint directly. Do not call live tools merely to rediscover values the user supplied.
+- **Complete inventory + Blueprint request:** read `references/service-mapping.md`, `references/blueprint-example.md`, and `../../shared/references/blueprints.md`; generate the complete Blueprint directly. Do not call live tools merely to rediscover values the user supplied.
 - **Single-service migration:** gather the missing inventory, present the plan, and use MCP Direct Creation only after the user asks to create the service and confirms the plan.
 - **Data-migration question:** read `references/service-mapping.md` and `references/data-migration.md`; provide the applicable procedure without performing live operations unless requested.
 
@@ -78,7 +78,16 @@ If the Heroku MCP server is connected, call these tools to fill in details that 
 4. `ps_list` — capture the **exact dyno size** for each process type (e.g., `Standard-2X`, `Performance-M`). Each dyno size maps to a specific Render plan in the [service mapping](references/service-mapping.md).
 5. `pg_info` (if Postgres exists) — capture **Data Size** (actual usage) and the plan's disk allocation. The plan's disk size determines the `diskSizeGB` value in the Blueprint (see the [service mapping](references/service-mapping.md)).
 
-If Heroku MCP is **not** available, ask the user to provide:
+If Heroku MCP is **not** available but the Heroku CLI is installed and logged in (`heroku auth:whoami` succeeds), gather the same details with these read-only commands. Each one goes through the user's normal command approval:
+
+- `heroku info -a <app>` — region and stack
+- `heroku buildpacks -a <app>` — buildpacks
+- `heroku ps:type -a <app>` — the **exact dyno size** for each process type
+- `heroku addons -a <app>` — the **exact add-on plan slug** for each add-on
+- `heroku pg:info -a <app>` (if Postgres exists) — plan, **Data Size**, and disk allocation
+- `heroku config -a <app> --shell | cut -d= -f1` — config var **names** only. Do not print config var values.
+
+If neither is available, ask the user to provide:
 
 - Dyno sizes (or run `heroku ps:type -a <app>` and paste output)
 - Add-on plans (or run `heroku addons -a <app>` and paste output)
@@ -92,7 +101,7 @@ If the user cannot provide dyno sizes or add-on plans, use the fallback defaults
 
 ```
 App: [name] | Region: [region] | Runtime: [node/python/ruby/etc]
-Source: [local files | local files + Heroku MCP]
+Source: [local files | local files + Heroku MCP | local files + Heroku CLI]
 Build command: [inferred from buildpack/deps]
 Processes:
   web: [command from Procfile] → Render web service ([mapped-plan])
@@ -142,7 +151,7 @@ This path has three stages. Always complete authoring; perform local validation 
 
 #### 3A-i. Write render.yaml
 
-Generate a complete `render.yaml`. Write it to the repository root when operating in the user's repository; otherwise present the complete file in the response. Before authoring it, read the current specification-fetch, validation, repository-sync, and safety workflow in [references/blueprints.md](references/blueprints.md). Then use the [Blueprint example](references/blueprint-example.md) for the migration-specific structure.
+Generate a complete `render.yaml`. Write it to the repository root when operating in the user's repository; otherwise present the complete file in the response. Before authoring it, read the current specification-fetch, validation, repository-sync, and safety workflow in [references/blueprints.md](../../shared/references/blueprints.md). Then use the [Blueprint example](references/blueprint-example.md) for the migration-specific structure.
 
 **IMPORTANT: Always use the `projects`/`environments` pattern.** The YAML must start with a `projects:` key — never use flat top-level `services:` or `databases:` keys. This groups all migrated resources into a single Render project.
 
@@ -189,7 +198,7 @@ When the user wants to apply the Blueprint, after validation passes:
 
 ### Step 3B: MCP Direct Creation (Single-Service)
 
-Before creating resources via MCP, follow [references/render-access.md](references/render-access.md) and verify that the active workspace is the one the user intends.
+Before creating resources via MCP, follow [references/render-access.md](../../shared/references/render-access.md) and verify that the active workspace is the one the user intends.
 
 For single-service migrations without databases, create via MCP tools:
 
@@ -206,7 +215,7 @@ Present the creation result (service URL, ID) when complete.
 
 ### Step 4: Migrate Environment Variables
 
-Before inspecting or applying configuration, read [references/environment-variables.md](references/environment-variables.md) and preserve the migration-specific filtering and confirmation steps below.
+Before inspecting or applying configuration, read [references/environment-variables.md](../../shared/references/environment-variables.md) and preserve the migration-specific filtering and confirmation steps below.
 
 #### Gather config vars
 
@@ -304,7 +313,7 @@ Instruct user to:
 If the migration fails at any point:
 
 - **Services created but not working**: Services can be deleted from the Render dashboard (MCP server intentionally does not support deletion). Heroku app is untouched until maintenance mode is enabled.
-- **Env vars wrong**: Follow [references/environment-variables.md](references/environment-variables.md), inspect the current update operation's patch-or-replace behavior, and correct only the intended keys.
+- **Env vars wrong**: Follow [references/environment-variables.md](../../shared/references/environment-variables.md), inspect the current update operation's patch-or-replace behavior, and correct only the intended keys.
 - **Database migration failed**: Render Postgres can be deleted and recreated. Heroku database is read-only during dump (no data loss). If `maintenance_off` is called on Heroku, the original app is fully operational again.
 - **DNS already changed**: Revert CNAME to Heroku and disable maintenance mode on Heroku.
 

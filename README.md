@@ -107,13 +107,7 @@ If `render whoami -o json` fails, fix authentication before you rely on Render w
 
 ## For maintainers
 
-Run the sync script to refresh `skills/` from [render-oss/skills](https://github.com/render-oss/skills):
-
-```bash
-./scripts/sync-skills.sh
-```
-
-GitHub Actions also runs `.github/workflows/sync-skills.yml` each day and opens a pull request when upstream skills change.
+This repository is published automatically. Don't edit it directly; skills in `skills/` match [render-oss/skills](https://github.com/render-oss/skills). Report problems as issues.
 
 ## License
 
